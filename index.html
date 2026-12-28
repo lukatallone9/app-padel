@@ -318,7 +318,7 @@ let S={tournaments:[]};
 const ui={date:addDays(0),sub:null,modal:null,admin:false};
 const CFG=window.CLUB_CONFIG||{};
 const LIVE=!!(CFG.supabase&&CFG.supabase.url&&CFG.supabase.key&&!/PEGAR/i.test(CFG.supabase.url+CFG.supabase.key));
-const EMAIL=u=>u.trim().toLowerCase()+'@canchanorte.app';
+const EMAIL=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u+'@canchanorte.app'};
 const CACHE_KEY=KEY+'.cache';
 let SB=null,refreshTimer=null;const seen={};
 function localSave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
