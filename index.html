@@ -367,8 +367,6 @@ async function initBackend(){
     addEventListener('online',refresh);
   }catch(e){console.error(e);if(!ui.loaded)ui.slow=true;render()}
 }
-let installPrompt=null;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 
 /* ---------- tournament engine ---------- */
 function seedOrder(n){let o=[1];while(o.length<n){const m=o.length*2;o=o.flatMap(s=>[s,m+1-s])}return o}
@@ -667,11 +665,6 @@ function modalHTML(m){
     ${field('l-pass','Contraseña','','password','autocomplete="current-password"')}
     <div class="err" id="err"></div>
     <div class="actions"><button type="button" class="btn ghost" data-a="closeModal">Cancelar</button><button type="button" class="btn" data-a="login">Entrar</button></div>`;
-  if(m.type==='install')return `<h2>Instalar en el celular</h2>
-    <p style="margin:0"><b>iPhone o iPad:</b> abrí esta página en <b>Safari</b>, tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) y elegí <b>Agregar a inicio</b>.</p>
-    <p style="margin:0"><b>Android:</b> abrí esta página en <b>Chrome</b>, tocá el menú <b>⋮</b> y elegí <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</p>
-    <p class="muted small" style="margin:0">Queda un ícono como el de cualquier app y se abre a pantalla completa.</p>
-    <div class="actions"><button type="button" class="btn" data-a="closeModal">Listo</button></div>`;
   if(m.type==='newT')return `<h2>Crear torneo</h2>
     ${field('t-name','Nombre','','text','placeholder="Ej: Copa Otoño"')}
     <label class="field" for="t-cat">Categoría<select id="t-cat">${CATEGORIES.map(c=>`<option>${c}</option>`).join('')}</select></label>
@@ -762,9 +755,6 @@ const A={
       const msg=String(error.message||'');
       err(error.status===429?'Demasiados intentos. Esperá unos minutos.':/fetch|network/i.test(msg)?'No hay conexión a internet.':'Usuario o contraseña incorrectos.');
     }catch(e){err('No hay conexión a internet.')}
-  },
-  install(){
-    if(installPrompt){installPrompt.prompt();installPrompt=null}else openModal({type:'install'});
   },
   go:d=>go(d.to),
   closeModal,
@@ -870,7 +860,7 @@ function render(){
   $('#club-btn').textContent=ui.admin?'Salir':'Acceso club';
   $('#club-badge').hidden=!ui.admin;
   $('#view').innerHTML=r.v==='torneos'?viewTorneos():viewTorneo(tById(r.id));
-  $('#foot').innerHTML=(LIVE?'':'<div class="notice" style="margin-bottom:12px"><b>Modo de prueba.</b> Todavía no hay una base de datos conectada, así que lo que cargues se guarda solo en este navegador. Para entrar al modo club: usuario <b>club</b>, contraseña <b>demo1234</b>.</div>')+'<button type="button" class="btn ghost sm" data-a="install">Instalar en el celular</button>';
+  $('#foot').innerHTML=(LIVE?'':'<div class="notice" style="margin-bottom:12px"><b>Modo de prueba.</b> Todavía no hay una base de datos conectada, así que lo que cargues se guarda solo en este navegador. Para entrar al modo club: usuario <b>club</b>, contraseña <b>demo1234</b>.</div>');
 }
 render();
 initBackend();
