@@ -681,8 +681,20 @@ function modalHTML(m){
     const t=tById(m.tid);
     return `<h2>${t.format==='zonas'?'Generar zonas':'Generar cuadro'}</h2>
     <p class="muted" style="margin:0">${t.pairs.length} parejas. ${t.format==='zonas'?`Se arman ${Math.max(2,Math.ceil(t.pairs.length/4))} zonas todos contra todos y después los dos primeros de cada una juegan los playoffs.`:'Quienes no completan el cuadro pasan directo a la siguiente ronda.'}</p>
-    <label class="field" for="g-mode">Cabezas de serie<select id="g-mode"><option value="orden">Por orden de inscripción</option><option value="sorteo">Sorteo al azar</option></select></label>
+    <label class="field" for="g-mode">${t.format==='zonas'?'Cómo armar las zonas':'Cabezas de serie'}<select id="g-mode"><option value="orden">Por orden de inscripción</option><option value="sorteo">Sorteo al azar</option>${t.format==='zonas'?'<option value="custom">Personalizada (las armo a mano)</option>':''}</select></label>
     <div class="actions"><button type="button" class="btn ghost" data-a="closeModal">Cancelar</button><button type="button" class="btn ball" data-a="confirmGen">Generar</button></div>`;
+  }
+  if(m.type==='custom'){
+    const t=tById(m.tid),n=m.n;
+    const names=Array.from({length:n},(_,i)=>'Zona '+String.fromCharCode(65+i));
+    const cnt=names.map((_,i)=>t.pairs.filter(p=>(m.assign[p.id]??0)===i).length);
+    return `<h2>Armar zonas a mano</h2>
+    <p class="muted" style="margin:0">Elegí en qué zona juega cada pareja, según el día y horario que pidieron. Cada zona necesita al menos 2 parejas.</p>
+    <label class="field" for="c-n">Cantidad de zonas<select id="c-n" data-ch="customN">${[2,3,4,5,6,7,8].filter(x=>x<=Math.floor(t.pairs.length/2)).map(x=>`<option ${x===n?'selected':''}>${x}</option>`).join('')}</select></label>
+    <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${names.map((x,i)=>`<span class="pill ${cnt[i]<2?'warn':''}" style="${cnt[i]<2?'color:#c0392b;border-color:#c0392b':''}">${x}: <b>${cnt[i]}</b></span>`).join('')}</div>
+    <div class="stack" style="gap:8px">${t.pairs.map(p=>`<label class="field" for="c-${p.id}" style="margin:0"><span>${esc(p.p1)} / ${esc(p.p2)}</span><select id="c-${p.id}" data-ch="customZ" data-id="${p.id}">${names.map((x,i)=>`<option value="${i}" ${(m.assign[p.id]??0)===i?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}</div>
+    <div class="err" id="err"></div>
+    <div class="actions"><button type="button" class="btn ghost" data-a="closeModal">Cancelar</button><button type="button" class="btn ball" data-a="saveCustom">Generar zonas</button></div>`;
   }
   if(m.type==='auto'){
     const t=tById(m.tid);
@@ -732,7 +744,7 @@ const val=id=>($('#'+id)?.value??'').trim();
 const err=m=>{const e=$('#err');if(e)e.textContent=m};
 
 /* ---------- actions ---------- */
-const ADMIN_ONLY=new Set(['newT','saveT','delT','rmPair','openGen','confirmGen','genPO','resetT','match','saveRes','clearRes','openAuto','runAuto','clearSched','addPair','savePair','sched','saveSched','unsched']);
+const ADMIN_ONLY=new Set(['newT','saveT','delT','rmPair','openGen','confirmGen','genPO','resetT','match','saveRes','clearRes','openAuto','runAuto','clearSched','addPair','savePair','sched','saveSched','unsched','saveCustom']);
 const A={
   clubBtn(){
     if(ui.admin){
@@ -789,9 +801,22 @@ const A={
   openGen:()=>openModal({type:'gen',tid:route().id}),
   confirmGen(){
     const t=tById(ui.modal.tid);
+    if(t.format==='zonas'&&val('g-mode')==='custom'){
+      const n=Math.max(2,Math.min(8,Math.ceil(t.pairs.length/4),Math.floor(t.pairs.length/2)));
+      const assign={};t.pairs.forEach((p,i)=>assign[p.id]=i%n);
+      return openModal({type:'custom',tid:t.id,n,assign});
+    }
     let ids=t.pairs.map(p=>p.id);if(val('g-mode')==='sorteo')ids=shuffle(ids);
     if(t.format==='zonas')t.groups=buildGroups(ids);else t.bracket=buildBracket(ids);
     refreshStatus(t);ui.sub=t.format==='zonas'?'zonas':'cuadro';save();closeModal();render();toast(t.format==='zonas'?'Zonas generadas':'Cuadro generado');
+  },
+  saveCustom(){
+    const m=ui.modal,t=tById(m.tid);
+    const groups=Array.from({length:m.n},(_,i)=>({name:'Zona '+String.fromCharCode(65+i),pairIds:t.pairs.filter(p=>(m.assign[p.id]??0)===i).map(p=>p.id),matches:[]}));
+    const bad=groups.find(g=>g.pairIds.length<2);
+    if(bad)return err(bad.name+' tiene menos de 2 parejas. Movela o juntá zonas.');
+    groups.forEach(g=>g.matches=roundRobin(g.pairIds));
+    t.groups=groups;refreshStatus(t);ui.sub='zonas';save();closeModal();render();toast('Zonas generadas');
   },
   genPO(){
     const t=tById(route().id);t.bracket=buildBracket(playoffSeeds(t));refreshStatus(t);ui.sub='cuadro';save();render();toast('Cuadro de playoffs generado');
@@ -845,6 +870,13 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-a]');if(!el)return;
   const k=el.dataset.a;if(ADMIN_ONLY.has(k)&&!ui.admin)return;
   const fn=A[k];if(fn)fn(el.dataset,el,e);
+});
+document.addEventListener('change',e=>{
+  const el=e.target,k=el.dataset?.ch;if(!k||!ui.admin||!ui.modal||ui.modal.type!=='custom')return;
+  const m=ui.modal,sc=$('.modal')?.scrollTop||0;
+  if(k==='customZ')m.assign[el.dataset.id]=+el.value;
+  if(k==='customN'){m.n=+el.value;Object.keys(m.assign).forEach(id=>{if(m.assign[id]>=m.n)m.assign[id]=m.n-1})}
+  renderModal();const mo=$('.modal');if(mo)mo.scrollTop=sc;
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&ui.modal)closeModal();
