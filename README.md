@@ -8,4 +8,3 @@ App web de torneos de pádel para el club: inscripción de parejas, zonas, playo
 
 Archivos: `index.html` (la app), `config.js` (conexión a Supabase, la clave es pública por diseño), `sw.js`, `manifest.webmanifest`, `icons/`.
 
-La guía de puesta en marcha está en `GUIA-INSTALACION.md`.
